@@ -12,6 +12,7 @@ final class BypassFinalExtension implements Extension
 {
     public function bootstrap(Configuration $configuration, Facade $facade, ParameterCollection $parameters): void
     {
-        BypassFinals::enable();
+        // only final needs bypassing: stripping readonly breaks PHPUnit's own readonly classes loaded later
+        BypassFinals::enable(bypassReadOnly: false);
     }
 }

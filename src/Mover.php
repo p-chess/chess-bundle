@@ -8,6 +8,7 @@ use PChess\Chess\Entry;
 use PChess\Chess\History;
 use PChess\Chess\Move;
 use PChess\Chess\Piece;
+use PChess\Chess\Position;
 
 final class Mover
 {
@@ -55,10 +56,52 @@ final class Mover
     }
 
     /**
+     * Build a Chess object back from its fen and the result of self::getHistoryStrings().
+     * Histories stored before 1.6 hold no valid hash, which breaks threefold repetition:
+     * the moves are replayed to rebuild it, and the next save stores the right one.
+     *
+     * @param array<int, string> $strings
+     */
+    public static function restore(?string $fen, array $strings): Chess
+    {
+        $chess = new Chess($fen, self::getHistoryEntries($strings));
+        $valid = true;
+        foreach ($chess->getHistory()->getEntries() as $entry) {
+            if (null === $entry->hash || 1 !== \preg_match('/^[0-9a-f]{16}$/', $entry->hash)) {
+                $valid = false;
+                break;
+            }
+        }
+        if ($valid) {
+            return $chess;
+        }
+
+        $end = $chess->fen();
+        $moves = [];
+        while (null !== $move = $chess->undo()) {
+            $moves[] = ['from' => $move->from, 'to' => $move->to, 'promotion' => $move->promotion];
+        }
+        $replay = new Chess($chess->fen());
+        foreach (\array_reverse($moves) as $move) {
+            if (null === $replay->move($move)) {
+                break;
+            }
+        }
+        if ($replay->fen() !== $end || \count($replay->getHistory()->getEntries()) !== \count($strings)) {
+            // not replayable: keep the history as stored, only repetitions are missed
+            return new Chess($fen, self::getHistoryEntries($strings));
+        }
+
+        return $replay;
+    }
+
+    /**
      * Get a string from an Entry.
+     * The layout is the 1.2 one, so stored histories keep loading.
      */
     private static function entryToString(Entry $entry): string
     {
+        $before = $entry->before;
         $parts = [
             $entry->move->turn,
             $entry->move->flags,
@@ -69,14 +112,14 @@ final class Mover
             $entry->move->captured,
             $entry->move->promotion,
             $entry->move->san,
-            \substr((string) $entry->position, 1, -1),
-            \reset($entry->kings),
-            \end($entry->kings),
-            \reset($entry->castling),
-            \end($entry->castling),
-            $entry->epSquare,
-            $entry->halfMoves,
-            $entry->moveNumber,
+            $entry->hash,
+            $before->kings[Piece::WHITE] ?? null,
+            $before->kings[Piece::BLACK] ?? null,
+            $before->castling[Piece::WHITE] ?? 0,
+            $before->castling[Piece::BLACK] ?? 0,
+            $before->epSquare,
+            $before->halfMoves,
+            $before->moveNumber,
         ];
 
         return \implode('|', $parts);
@@ -95,14 +138,24 @@ final class Mover
         $move = new Move($parts[0], (int) $parts[1], $piece, (int) $parts[4], (int) $parts[5], $captured, $promotion);
         $move->san = $parts[8];
 
-        return new Entry(
-            $move,
-            '"'.$parts[9].'"',
-            ['w' => (int) $parts[10], 'b' => (int) $parts[11]],
-            ['w' => (int) $parts[12], 'b' => (int) $parts[13]],
+        // the board is never read when rewinding: only the scalar state is
+        $before = new Position(
+            new Board(),
+            $move->turn,
+            [Piece::WHITE => self::nullableInt($parts[10]), Piece::BLACK => self::nullableInt($parts[11])],
+            [Piece::WHITE => (int) $parts[12], Piece::BLACK => (int) $parts[13]],
             $epSquare,
             (int) $parts[15],
-            (int) $parts[16]
+            (int) $parts[16],
         );
+        // histories stored before 1.6 hold a 1.2 position string or a truncated hash here: see self::restore()
+        $hash = '' === $parts[9] ? null : $parts[9];
+
+        return new Entry($move, $before, null, $hash);
+    }
+
+    private static function nullableInt(string $value): ?int
+    {
+        return '' === $value ? null : (int) $value;
     }
 }

@@ -107,5 +107,8 @@ You can easily save a `Chess` object into Doctrine (or other kinds of mapping li
 `fen`, and `history`.
 The first one is a simple string. The second one can be a `simple_array` (for Doctrine), where you should put
 the result of `Mover::getHistoryStrings()` method.
-When retrieving an object, you should use `fen` and the result of `Mover::getHistoryEntries()` to build back your
-`Chess` object.
+When retrieving an object, pass `fen` and `history` to `Mover::restore()` to build back your `Chess` object.
+
+Histories saved before 1.6 hold no valid position hash, so threefold repetitions spanning the upgrade are missed.
+`Mover::restore()` detects them and replays the moves to rebuild the hashes: the next save stores the right ones.
+Building the object with `new Chess($fen, Mover::getHistoryEntries($history))` still works, without this repair.

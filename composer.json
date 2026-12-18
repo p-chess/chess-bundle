@@ -20,19 +20,19 @@
     ],
     "require": {
         "php": "^8.2",
-        "p-chess/chess": "^1.2",
+        "p-chess/chess": "^1.3.1",
         "symfony/config": "^6.4 || ^7.4 || ^8.0",
         "symfony/dependency-injection": "^6.4 || ^7.4 || ^8.0",
         "symfony/http-kernel": "^6.4 || ^7.4 || ^8.0",
         "twig/twig": "^3.23"
     },
     "require-dev": {
-        "dg/bypass-finals": "^1.9",
+        "dg/bypass-finals": "^1.11",
         "friendsofphp/php-cs-fixer": "^3.95",
-        "phpunit/phpunit": "^11.5 || ^12.5 || ^13.0",
-        "phpstan/phpstan": "^2.1",
-        "phpstan/phpstan-strict-rules": "^2.0",
-        "symfony/phpunit-bridge": "^8.0"
+        "phpunit/phpunit": "^11.5 || ^12.5 || ^13.5",
+        "phpstan/phpstan": "^2.4",
+        "phpstan/phpstan-strict-rules": "^2.1",
+        "symfony/phpunit-bridge": "^8.1"
     },
     "config": {
         "sort-packages": true
